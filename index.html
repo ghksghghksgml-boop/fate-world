@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>운명의 세계 v7 — 위기와 일대기</title>
+<title>운명의 세계</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0d0b12;color:#ece3cc;font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo','Noto Sans KR',sans-serif;overflow:hidden;user-select:none}
@@ -2732,8 +2732,8 @@ function initAux(){
  const tomb=spr(10,13,(g,P)=>{P(1,2,'#9a9a9a',8,10);P(2,1,'#aaaaaa',6,1);P(4,4,'#5a5a5a',2,6);P(3,6,'#5a5a5a',4,1);P(0,12,'#4a3a2a',10,1);});
  const fog=document.createElement('canvas');fog.width=CS*T;fog.height=CS*T;{const g=fog.getContext('2d');const img=g.createImageData(CS*T,CS*T);
   for(let y=0;y<CS*T;y++)for(let x=0;x<CS*T;x++){const tx=x/(CS*T),ty=y/(CS*T);
-   const n=(vnoise(x/40,y/40,11)*.6+vnoise(x/13,y/13,12)*.4);const bay=BAYER[(y&3)*4+(x&3)]/16;const k=n+(bay-.5)*.08;
-   const i=(y*CS*T+x)*4;img.data[i]=12+k*20;img.data[i+1]=10+k*16;img.data[i+2]=18+k*26;img.data[i+3]=255;}
+   /* v14.1: 바둑판처럼 보이던 베이어 디더 대신, 청크 경계에서 이어지는 부드러운 주기 무늬(안개 덮개와 같은 색) */const P2=Math.PI*2;const k=.5+.22*Math.sin(P2*tx*2+1.3)*Math.cos(P2*ty*1+.4)+.16*Math.sin(P2*(tx*3+ty*2)+2.1)+.12*Math.cos(P2*(tx*1-ty*3)+.7);
+   const i=(y*CS*T+x)*4;img.data[i]=24+k*30;img.data[i+1]=26+k*30;img.data[i+2]=36+k*34;img.data[i+3]=255;}
   g.putImageData(img,0,0);}
  const wallV=stone=>spr(18,30,(g,P)=>{const c=stone?'#a09a92':'#8a6a40',dk=shade(c,.8),by=29;
    if(!stone){for(let y=by-26;y<by;y+=3){P(6,y,c,6,2);P(6,y+2,'#6a4a2a',6,1);}P(7,by-28,c,4,3);return;}
@@ -3274,7 +3274,9 @@ function serialize(){
  const chars=[];const seen=new Set();
  for(const c of G.all.values()){seen.add(c.id);chars.push(c);}// v12.1: 아직 보관소로 가지 않은 고인도 모두 저장(일대기 보존)
  for(const c of G.chars)if(c.alive&&!seen.has(c.id))chars.push(c);
- const cOut=chars.map(c=>{const o=Object.assign({},c);o.foe=null;o.task=null;o.chaseP=null;o._lastLog=undefined;if(!c.fav&&c.log&&c.log.length>12){if(typeof foldLog121==='function'){const L=c.log.map(l=>Object.assign({},l));foldLog121(L,12,12);o.log=L;}else o.log=c.log.slice(-12);}if(!c.alive&&typeof DEADDROP121!=='undefined')for(const k of DEADDROP121)delete o[k];return o;});
+ const cMap=c=>{const o=Object.assign({},c);o.foe=null;o.task=null;o.chaseP=null;o._lastLog=undefined;if(!c.fav&&c.log&&c.log.length>12){if(typeof foldLog121==='function'){const L=c.log.map(l=>Object.assign({},l));foldLog121(L,12,12);o.log=L;}else o.log=c.log.slice(-12);}if(!c.alive&&typeof DEADDROP121!=='undefined')for(const k of DEADDROP121)delete o[k];return o;};
+ /* v14.1: 조각 저장 모드 — 인물 500명씩 따로 문자열로 만들어 바로 내보내고(바이트로) 놓는다. 이어 붙이면 예전 결과와 글자 하나까지 같다 */
+ let cOut;if(window.CHP14){const P=window.CHP14;let first=true;for(let i=0;i<chars.length;i+=500){const j=JSON.stringify(chars.slice(i,i+500).map(cMap));P.emit((first?'':',')+j.slice(1,-1));first=false;}cOut=P.MARK;}else cOut=chars.map(cMap);
  const mOut=G.mons.filter(m=>m.alive).map(m=>({...m,foe:null,lair:m.lair?m.lair.id:null,leader:m.leader?m.leader.id:null}));
  const fOut=G.facs.map(f=>{const o={...f,wars:[...f.wars],techs:[...f.techs]};delete o._mem;return o;});
  const X={};for(const k of ['history','orgs','dungeons','relics','houses','alliances','rels','camps','routes','rails','leys','walls','tileMods','reliefs','famous','warRec','inv','jobsSeen','blasts','perf','pandemic','newWorld','tradeCnt','crusades','arenaFirst','outlawN','monGen','relief','resMul','popSoft','perfTarget'])if(G[k]!==undefined)X[k]=G[k];
@@ -5548,7 +5550,7 @@ return {c(s){return comp(s,15,a=>f(a+32))+' ';},d(s){if(s==null)return'';if(s=='
   rq.onerror=done;}catch(e){done();}
  I.whenReady=f=>{if(I.ready)f();else I.wait.push(f);};
  I.fetch=k=>new Promise(ok=>I.whenReady(()=>{if(!I.db||!I.k.has(k))return ok(null);try{const r=I.db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result==null?null:r.result);r.onerror=()=>ok(null);}catch(e){ok(null);}}));
- I.putRaw=(k,v)=>new Promise(ok=>I.whenReady(()=>{if(!I.db)return ok(false);try{const tx=I.db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);I.k.add(k);I.w++;tx.oncomplete=()=>{I.w--;ok(true);};tx.onerror=()=>{I.w--;ok(false);};}catch(e){ok(false);}}));
+ I.putRaw=(k,v)=>new Promise(ok=>I.whenReady(()=>{if(!I.db)return ok(false);try{const tx=I.db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);I.k.add(k);I.w++;let fin=false;const end=v=>{if(fin)return;fin=true;I.w--;ok(v);};tx.oncomplete=()=>end(true);tx.onerror=()=>end(false);tx.onabort=()=>end(false);/* v14.1: 용량 초과 등으로 중단(abort)돼도 기다림이 끝나게 */}catch(e){ok(false);}}));
  I.del=k=>I.whenReady(()=>{if(!I.db||!I.k.has(k))return;I.k.delete(k);try{I.db.transaction('kv','readwrite').objectStore('kv').delete(k);}catch(e){}});
  const _set=STORE.set.bind(STORE),_get=STORE.get.bind(STORE);
  const put=(k,v)=>{I.k.add(k);I.putRaw(k,v);};
@@ -6157,7 +6159,7 @@ loadGame=function(str){if(str)return loadOne8(str);
  // 손상 복구: 본 저장 → 자동 백업(최신순)
  const meta=metaGet8();const order=[SAVE_KEY].concat((meta.ring||[]).slice().reverse()).concat(SLOTS8.slice(1));const tried=new Set();
  for(const k of order){if(tried.has(k))continue;tried.add(k);let s=null;try{s=STORE.get(k);}catch(e){}if(!s)continue;
-  try{JSON.parse(s);const ok=loadOne8(s);if(ok){if(k!==SAVE_KEY)toast(`🩹 본 저장이 손상되어 백업(${k.replace(SAVE_KEY,'')||'본'})에서 복구했습니다.`);SV8.loaded=k;return true;}}catch(e){console.warn('load fail',k,e&&e.message);SV8.bad.push(k);}}
+  try{/* v14.1: 검사용 통째 JSON.parse 생략(불러오기가 먼저 파싱하고 실패하면 아무것도 안 바꿈) */const ok=loadOne8(s);if(ok){if(k!==SAVE_KEY)toast(`🩹 본 저장이 손상되어 백업(${k.replace(SAVE_KEY,'')||'본'})에서 복구했습니다.`);SV8.loaded=k;return true;}}catch(e){console.warn('load fail',k,e&&e.message);SV8.bad.push(k);}}
  toast('저장된 세계가 없거나 모두 손상되었습니다.');return false;};
 function metaGet8(){try{return JSON.parse(STORE.get(SAVE_KEY+'_meta')||'{}')||{};}catch(e){return {};}}
 function metaSet8(m){try{STORE.set(SAVE_KEY+'_meta',JSON.stringify(m));}catch(e){}}
@@ -6181,7 +6183,7 @@ function autoSave8(now,force){if(!G||SV8.busy)return;const iv=(OPT8.asMin||3)*60
   else commit8(raw,LZ7.c(raw),t0);};
  if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2000});else setTimeout(go,0);}
 window.autoSave8=autoSave8;
-window.addEventListener('beforeunload',()=>{try{if(G&&!SV8.busy&&overlay.style.display==='none'){const s=serialize();STORE.set(SAVE_KEY,s);}}catch(e){}});
+window.addEventListener('beforeunload',()=>{try{if(G&&!SV8.busy&&overlay.style.display==='none'&&!(window.__fate&&window.__fate.GZ14&&window.__fate.GZ14.on&&window.IDB121&&window.IDB121.db&&G.all.size+G.chars.length>2500)){/* v14.1: 큰 세계는 닫을 때 동기 압축 대신 자동 저장(gzip)이 맡는다 */const s=serialize();STORE.set(SAVE_KEY,s);}}catch(e){}});
 // --- 소리 (WebAudio, 절차적 생성) ---
 const AU8={ctx:null,mg:null,mus:null,sfx:null,on:false,next:0,step:0,mood:'',lastH:0,lastB:0,lastWork:0,lastClash:0,lastBell:-1};
 function auInit8(){if(AU8.ctx)return AU8.ctx;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;const c=new AC();AU8.ctx=c;AU8.mg=c.createGain();AU8.mg.connect(c.destination);AU8.mus=c.createGain();AU8.mus.connect(AU8.mg);AU8.sfx=c.createGain();AU8.sfx.connect(AU8.mg);auVol8();}catch(e){AU8.ctx=null;}return AU8.ctx;}
@@ -6613,12 +6615,17 @@ function erase9(wx,wy,rPx,str){const r=rPx/cam.z/T;const tx=wx/T,ty=wy/T;const x
  if(touched.size)try{renderMiniFog9();}catch(e){}}
 function revealAll9(){FG9.on=false;try{drawMini();}catch(e){}tbFog9();toast('🌄 안개를 모두 걷었습니다');}
 // 화면 위에 덮는 안개
+/* v14.1: 마스크가 없는(아무도 밝힌 적 없는) 청크도 '완전히 가림(255)'으로 보고, 밝힌 청크와 똑같은 부드러운 안개(fogCv9, 세계 좌표 노이즈)로 그린다.
+   예전엔 화면 좌표의 128px 노이즈 무늬로 칠해서, 0.6~0.9배 줌에서 밝힌 청크와 무늬가 어긋나 회색/검은 바둑판처럼 보였다. 드러나는 것은 없다(항상 불투명). */
+const FOGFULL9=new Map();
+function fogFull9(cx,cy){const k=ckey(cx,cy);let m=FOGFULL9.get(k);if(m){FOGFULL9.delete(k);FOGFULL9.set(k,m);return m;}
+ m={a:new Uint8Array(FCS9*FCS9).fill(255),cv:null,dirty:true,clear:false,sum:255*FCS9*FCS9,full:1};fogCv9(m,cx,cy);m.a=null;m.clear=false;FOGFULL9.set(k,m);
+ if(FOGFULL9.size>900){const it=FOGFULL9.keys();for(let i=0;i<150;i++)FOGFULL9.delete(it.next().value);}/* 그림 캐시일 뿐 — 지우면 다시 그린다 */return m;}
 function drawFog9(){if(!FG9.on)return;const z=cam.z;const [wx0,wy0]=s2w(0,0),[wx1,wy1]=s2w(CW,CH);const cx0=Math.floor(wx0/T/CS)-1,cx1=Math.floor(wx1/T/CS)+1,cy0=Math.floor(wy0/T/CS)-1,cy1=Math.floor(wy1/T/CS)+1;
- ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.imageSmoothingEnabled=true;const pat=ctx.createPattern(fogPat9(),'repeat');const cpx=CS*T*z;
- for(let cy=cy0;cy<=cy1;cy++){let runS=null;for(let cx=cx0;cx<=cx1+1;cx++){const m=cx<=cx1?fogMask9(cx,cy):null;const solid=cx<=cx1&&!m;
-   if(solid){if(runS===null)runS=cx;continue;}if(runS!==null){const [sx,sy]=w2s(runS*CS*T,cy*CS*T);ctx.fillStyle=pat;ctx.fillRect(Math.floor(sx),Math.floor(sy),Math.ceil((cx-runS)*cpx)+1,Math.ceil(cpx)+1);runS=null;}
-   if(m&&!m.clear){const c=fogCv9(m,cx,cy);if(m.clear)continue;const [sx,sy]=w2s(cx*CS*T,cy*CS*T);ctx.drawImage(c,0,0,FCS9,FCS9,sx-cpx/FCS9*.5,sy-cpx/FCS9*.5,cpx+cpx/FCS9,cpx+cpx/FCS9);}}}
- // 가장자리의 탄 자국처럼 보이는 테두리
+ ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality='high';}catch(e){}const cpx=CS*T*z;const ov=cpx/FCS9*.5;
+ for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const m0=fogMask9(cx,cy);let c;
+   if(!m0){c=fogFull9(cx,cy).cv;}else{if(m0.clear)continue;c=fogCv9(m0,cx,cy);if(m0.clear)continue;}
+   const [sx,sy]=w2s(cx*CS*T,cy*CS*T);ctx.drawImage(c,0,0,FCS9,FCS9,sx-ov,sy-ov,cpx+2*ov,cpx+2*ov);}
  ctx.restore();}
 function drawFogUi9(now){if(!FG9.on)return;ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
  if(FG9.mode==='erase'&&FG9.mx!=null){ctx.strokeStyle='rgba(255,250,230,.85)';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.arc(FG9.mx,FG9.my,FG9.brush,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.font='22px sans-serif';ctx.fillText('🧽',FG9.mx+FG9.brush*.55,FG9.my-FG9.brush*.55);}
@@ -6871,7 +6878,7 @@ const _cy10=crisisYear;crisisYear=function(){_cy10();if(G.w10&&(G.w10.chal==='do
 openSetup8=function(onGo){let m=document.getElementById('setup8');if(m)m.remove();m=document.createElement('div');m.id='setup8';m.className='modal m8';
  let cfg=Object.assign({},W10.cfg),preset=W10.preset,chal=W10.chal,seed=Math.floor(Math.random()*1e9);
  const sel=(k,ops)=>`<select data-k="${k}">${ops.map((o,i)=>`<option value="${i}">${o}</option>`).join('')}</select>`;
- m.innerHTML=`<div class="mbox" style="max-width:720px"><div class="mh">🌍 세계 창조 — 운명의 세계 v11<span style="flex:1"></span></div><div class="mbody setup8">
+ m.innerHTML=`<div class="mbox" style="max-width:720px"><div class="mh">🌍 세계 창조 — 운명의 세계<span style="flex:1"></span></div><div class="mbody setup8">
  <div class="sub">세계 성향 프리셋</div><div id="p10" class="p10">${PK10.map(k=>`<button class="chip" data-p="${k}" title="${PRESET10[k].d}">${PRESET10[k].n}</button>`).join('')}</div>
  <div id="p10d" class="sub" style="margin:4px 0 8px;color:#d8c890"></div>
  <div class="tr10">${TR10.map(([k,n,ops])=>`<label>${n} ${sel(k,ops)}</label>`).join('')}</div>
@@ -10036,7 +10043,7 @@ function useSk121(a,b,S){const [cl,n,k,pw,cd,vf]=S;a.skc121[n]=G.day+cd;SKS121.u
  fxv(()=>{if(vf.startsWith('p:')){const pk=vf.slice(2);cast121(pk==='bone'?'arc':pk,a,b,pk==='bone'?'#e8e4d4':col);}
   else if(vf==='arrow'||vf==='farrow'){cast121(era5?'bullet':'arrow',a,b,vf==='farrow'?'#ff7a2a':col);if(vf==='farrow')cast121('fire',a,b,'#ff7a2a',{br:7});}
   else if(vf==='arrow3'){for(let i=0;i<3;i++)setTimeout(()=>cast121(era5?'bullet':'arrow',a,b,col),i*90);}
-  else if(vf==='arain'){for(let i=0;i<7;i++)setTimeout(()=>{const t={x:b.x+(R()-.5)*3,y:b.y+(R()-.5)*2};cast121(era5?'bullet':'arrow',{x:ax-1,y:ay-3},t,col);},i*50);}
+  else if(vf==='arain'){for(let i=0;i<7;i++)setTimeout(()=>{const t={x:b.x+(Math.random()-.5)*3,y:b.y+(Math.random()-.5)*2};/* v14.1: 연출용 — 시드 난수를 쓰면 화살비가 실제 시간에 맞춰 시드 흐름을 흔들어 같은 시드도 갈라졌다 */cast121(era5?'bullet':'arrow',{x:ax-1,y:ay-3},t,col);},i*50);}
   else if(vf==='slash2'||vf==='stab'||vf==='stab2'||vf==='fists'){vx121('slash',{e:a,dx:b.x-a.x,dy:b.y-a.y,big:true,c:vf==='stab2'?'#ff4060':'#ffffff',d:220});}
   else if(vf==='dash'){vx121('smoke',{x:ax,y:ay,d:400});vx121('slash',{e:a,dx:b.x-a.x,dy:b.y-a.y,big:true,d:240});}
   else if(vf==='whirl'){vx121('ripple',{x:ax,y:ay,c:'#ffffff',r:20,d:350});}
@@ -10048,7 +10055,7 @@ function useSk121(a,b,S){const [cl,n,k,pw,cd,vf]=S;a.skc121[n]=G.day+cd;SKS121.u
   else if(vf==='freeze'){cast121('ice',a,b,'#bfefff',{n:4});vx121('shield',{e:b,c:'#bfefff',d:1400});}
   else if(vf==='blizzard'){vx121('ripple',{x:b.x,y:b.y,c:'#e8fbff',r:28,d:900});for(let i=0;i<6;i++)fx(b.x+(R()-.5)*3,b.y+(R()-.5)*2,'#e8fbff',3,'magic');}
   else if(vf==='bolt'){cast121('bolt',a,b,'#fff36a');}
-  else if(vf==='arcstorm'){vx121('ripple',{x:b.x,y:b.y,c:'#b08bff',r:26,d:800});for(let i=0;i<4;i++)setTimeout(()=>cast121('bolt',{x:b.x+(R()-.5)*2,y:b.y-3},b,'#c0a0ff'),i*80);}
+  else if(vf==='arcstorm'){vx121('ripple',{x:b.x,y:b.y,c:'#b08bff',r:26,d:800});for(let i=0;i<4;i++)setTimeout(()=>cast121('bolt',{x:b.x+(Math.random()-.5)*2,y:b.y-3},b,'#c0a0ff'),i*80);}
   else if(vf==='heal'){vx121('heal',{e:a,c:'#9aff9a',d:900});}
   else if(vf==='pillar'){vx121('pillar',{x:b.x,y:b.y,c:'#fff4b0',d:750});}
   else if(vf==='shield'||vf==='golem'){vx121('shield',{e:a,c:vf==='golem'?'#c0a070':col,d:2400});}
@@ -11019,24 +11026,46 @@ let errN=0;window.addEventListener('error',e=>{errN++;if(errN<=3)try{toast('⚠ 
 /* 1) 큰 저장본은 IndexedDB에서 비동기로 꺼내 불러온다 */
 {const _lg=loadGame;loadGame=function(str){const I=window.IDB121;
  if(typeof str==='string'&&str.startsWith('IDBDEFER:')&&I){const k=str.slice(9);I.fetch(k).then(z=>{if(!z){toast('저장본을 꺼내지 못했습니다.');return;}I.v[k]=z;const s=STORE.get(k);if(!_lg(s))toast('불러오기 실패');else{try{overlay.style.display='none';}catch(e){}}});toast('💾 저장본을 꺼내는 중…');return true;}
- if(!str&&I){const meta=metaGet8();const order=[SAVE_KEY].concat((meta.ring||[]).slice().reverse()).concat(SLOTS8.slice(1));const need=[...new Set(order)].filter(k=>I.marked(k)&&!(k in I.v));
-  if(need.length){toast('💾 저장본을 꺼내는 중…');Promise.all(need.map(k=>I.fetch(k).then(z=>{if(z)I.v[k]=z;}))).then(()=>{const ok=_lg();for(const k of need)delete I.v[k];if(ok){try{overlay.style.display='none';}catch(e){}}});return true;}}
+ if(!str&&I){/* v14.1: 저장본을 '하나씩' 꺼내 시도(최신 → 백업). 예전엔 4벌을 한꺼번에 꺼내 풀어(큰 세계면 벌마다 수백 MB) 메모리가 몇 배로 치솟았다 */
+  const meta=metaGet8();const order=[...new Set([SAVE_KEY].concat((meta.ring||[]).slice().reverse()).concat(SLOTS8.slice(1)))];
+  if(order.some(k=>I.marked(k)&&!(k in I.v))){toast('💾 저장본을 꺼내는 중…');(async()=>{for(const k of order){let s=null;
+    try{if(I.marked(k)){const z=await I.fetch(k);if(!z)continue;I.v[k]=z;}s=STORE.get(k);}catch(e){s=null;}if(!s||(typeof s==='string'&&s.startsWith('IDBDEFER:')))continue;
+    let ok=false;try{ok=loadOne8(s);}catch(e){console.warn('load fail',k,e&&e.message);try{SV8.bad.push(k);}catch(_){}}s=null;delete I.v[k];try{window.__fate.BIG14&&window.__fate.BIG14.map.clear();}catch(e){}
+    if(ok){try{SV8.loaded=k;overlay.style.display='none';}catch(e){}if(k!==SAVE_KEY)toast(`🩹 본 저장이 손상되어 백업(${k.replace(SAVE_KEY,'')||'본'})에서 복구했습니다.`);return;}}
+   toast('저장된 세계가 없거나 모두 손상되었습니다.');})();return true;}}
  return _lg.apply(this,arguments);};}
 /* 2) 고인 보관소 블록을 IndexedDB로: 내용 주소(해시) 열쇠라 서로 다른 세이브가 섞이지 않고, 지우지 않는다.
       메모리·세이브에는 열쇠와 '가벼운 쪽지'(이름·가족·생몰 등)만 남고, 일대기 원문은 읽을 때 꺼낸다. */
-const AO14={put:0,ok:0,fail:0,verify:0,fetch:0,miss:0,pend:new Map(),keep:2,on:true,wp:new Map()};
+const AO14={put:0,ok:0,fail:0,verify:0,fetch:0,miss:0,pend:new Map(),keep:2,on:true,wp:new Map(),q:[],run:false,wt:0,mig:[],migOk:0,migFail:0};
 const STUBK14=['id','name','gender','race','faction','job','title','fate','parent','spouse','children','house','home','age','deathAge','deathDay','deathText','born','birthDay','renown','rank','alive','x','y','lv','dark','fav','kind','lineage','lit13','st13','se13','wb13','circ','sword','kills','warKills','mt9','origFac','_arc'];
 function h14(s){let h=2166136261>>>0;for(let i=0;i<s.length;i+=7)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h.toString(36)+s.length.toString(36);}
 function arcKey14(B){return 'arc14:'+h14(B.z)+':'+h14(B.s||'');}
-function compact14(lt){const o={};for(const k of STUBK14)if(k in lt)o[k]=lt[k];return o;}
-function mkS14(B){/* 가벼운 쪽지만 따로 압축 */let lts;try{lts=B.s?JSON.parse(LZ7.d(B.s)):JSON.parse(LZ7.d(B.z)).map(arcSplit121);}catch(e){return null;}const keys=new Set();for(const lt of lts)for(const k in lt)keys.add(k);for(const k of (lts[0]&&lts[0]._hv)||[])keys.add(k);
- return {s14:LZ7.c(JSON.stringify(lts.map(compact14))),ks:[...keys].filter(k=>!STUBK14.includes(k)&&k!=='_hv')};}
+/* v14.1: 쪽지(stub)에는 '줄글 기록'만 빼고 다 남긴다. 예전엔 위 목록(STUBK14)만 남겨, 시뮬레이션이 고인의 성격(p10)·기질(t)·기술(craft)·구결(ngK14) 등을
+   읽을 때 IndexedDB에서 '비동기로' 가져오느라 그 순간엔 undefined → 같은 시드라도 저장소 속도에 따라 세계가 갈라졌다(실제 루프 재현 시험에서 160년에 어긋남).
+   이제 시뮬레이션이 읽는 값은 늘 메모리에 있고, 화면에서만 보는 긴 기록(일대기·일기·회상 등)만 필요할 때 꺼낸다. */
+const DROPS14=['log','p10o','mem10','diary','deeds','wlog8','lf8'];
+function compact14(c){const o={};for(const k in c){if(k==='_hv'||DROPS14.includes(k))continue;o[k]=c[k];}return o;}
+function mkS14(B){/* 쪽지만 따로 압축 — 늘 원본(z)에서 만든다(옛 B.s 쪽지는 무거운 칸이 빠져 있음) */let full;try{full=JSON.parse(LZ7.d(B.z));}catch(e){return null;}const ks=new Set();
+ const lts=full.map(c=>{for(const k of DROPS14)if(k in c)ks.add(k);return compact14(c);});return {s14:LZ7.c(JSON.stringify(lts)),ks:[...ks],v:2};}
+/* 블록 bi의 쪽지를 새로 깔기 — 그 사이 시뮬레이션이 쪽지에 써 둔 값(자기 소유 칸)은 옮겨 담는다 */
+function arcRestub14(A,bi){if(!ARC121.st||ARC121.stOwner!==A)return;const B=A.b[bi];if(!B||!B.s14)return;let lts=[];try{lts=JSON.parse(LZ7.d(B.s14));}catch(e){return;}const olds=new Map();for(const lt of lts){const o=ARC121.st.get(lt.id);if(o)olds.set(lt.id,o);}
+ arcAddBucket121(bi);for(const [id,o] of olds){const n=ARC121.st.get(id);if(!n||n===o)continue;for(const k of Object.keys(o)){if(k in n&&Object.getOwnPropertyDescriptor(n,k)&&'value' in Object.getOwnPropertyDescriptor(n,k)&&n[k]===o[k])continue;Object.defineProperty(n,k,{value:o[k],writable:true,enumerable:true,configurable:true});}}}
 function offload14(){const I=window.IDB121;if(!AO14.on||!I||!I.db||!G||!G.w10||!G.w10.arc121)return 0;const A=G.w10.arc121;let n=0;
- for(let bi=0;bi<A.b.length-AO14.keep;bi++){const B=A.b[bi];if(!B||!B.z||B.ik||AO14.pend.has(bi))continue;const ex=mkS14(B);if(!ex)continue;const key=arcKey14(B);const val={z:B.z,s:B.s||null};AO14.pend.set(bi,key);AO14.put++;n++;
-  I.putRaw(key,val).then(ok=>{if(!ok){AO14.fail++;AO14.pend.delete(bi);return;}return I.fetch(key).then(v=>{AO14.pend.delete(bi);const cur=G.w10&&G.w10.arc121===A?A.b[bi]:null;
-   if(v&&v.z===val.z&&cur&&cur.z===val.z){AO14.verify++;cur.ik=key;cur.s14=ex.s14;cur.ks=ex.ks;delete cur.z;delete cur.s;ARC121.cache.delete(bi);AO14.ok++;}else AO14.fail++;});});
-  if(n>=40)break;}
- return n;}
+ for(let bi=0;bi<A.b.length-AO14.keep;bi++){const B=A.b[bi];if(!B||!B.z||B.ik||AO14.pend.has(bi))continue;const key=arcKey14(B);AO14.pend.set(bi,key);AO14.q.push([A,bi,key]);n++;if(n>=40)break;}
+ aoPump14();return n;}
+/* v14.1: 보관 블록 쓰기는 '한 번에 하나씩'. 자동 저장이 진행 중이면 기다렸다가 이어 간다 —
+   예전엔 40개를 한꺼번에 IndexedDB 대기열에 넣어, 그 사이 시작된 큰 저장이 전부 끝날 때까지 줄을 섰다(4만 명 세계에서 +15초). */
+function aoPump14(){if(AO14.run)return;const I=window.IDB121;const nx=()=>{AO14.run=false;if(AO14.q.length||AO14.mig.length)setTimeout(aoPump14,0);};
+ if(!AO14.q.length){if(AO14.mig.length)return migStep14();return;}if(typeof SV8!=='undefined'&&SV8.busy){if(!AO14.wt)AO14.wt=setTimeout(()=>{AO14.wt=0;aoPump14();},1000);return;}
+ const [A,bi,key]=AO14.q.shift();AO14.run=true;const B=A.b[bi];const cur0=G&&G.w10&&G.w10.arc121===A;
+ if(!cur0||!B||!B.z||B.ik){AO14.pend.delete(bi);return nx();}
+ const ex=mkS14(B);if(!ex){AO14.pend.delete(bi);return nx();}const val={z:B.z,s:B.s||null};AO14.put++;
+ I.putRaw(key,val).then(ok=>{if(!ok){AO14.fail++;AO14.pend.delete(bi);return;}return I.fetch(key).then(v=>{AO14.pend.delete(bi);const cur=G.w10&&G.w10.arc121===A?A.b[bi]:null;
+   if(v&&v.z===val.z&&cur&&cur.z===val.z){AO14.verify++;cur.ik=key;cur.s14=ex.s14;cur.ks=ex.ks;cur.s14v=2;delete cur.z;delete cur.s;ARC121.cache.delete(bi);arcRestub14(A,bi);AO14.ok++;}else AO14.fail++;});}).catch(()=>{AO14.fail++;AO14.pend.delete(bi);}).then(nx,nx);}
+/* 옛 형식 쪽지(v14·이전 v14.1 저장본) 이전: 원본을 IndexedDB에서 하나씩 꺼내 새 쪽지로 다시 만든다(원본·열쇠는 그대로) */
+function migStep14(){const I=window.IDB121;if(typeof SV8!=='undefined'&&SV8.busy){if(!AO14.wt)AO14.wt=setTimeout(()=>{AO14.wt=0;aoPump14();},1000);return;}
+ const A=G&&G.w10&&G.w10.arc121;const bi=AO14.mig.shift();const B=A&&A.b[bi];if(!B||!B.ik||B.s14v||B.z)return setTimeout(aoPump14,0);AO14.run=true;const fin=()=>{AO14.run=false;if(AO14.q.length||AO14.mig.length)setTimeout(aoPump14,0);};
+ I.fetch(B.ik).then(v=>{if(!v||!v.z||!G||G.w10.arc121!==A||A.b[bi]!==B||B.s14v){AO14.migFail++;return;}const ex=mkS14({z:v.z});if(!ex){AO14.migFail++;return;}B.s14=ex.s14;B.ks=ex.ks;B.s14v=2;arcRestub14(A,bi);AO14.migOk++;}).catch(()=>{AO14.migFail++;}).then(fin,fin);}
 /* 보관 블록의 원문 읽기: 메모리에 없으면 비동기로 가져오고, 다 오면 화면을 다시 그린다 */
 {const _af=arcFull121;arcFull121=function(bi,id){const A=G.w10&&G.w10.arc121;const B=A&&A.b[bi];if(!B)return undefined;
  if(B.z){/* LRU: 미리 꺼내 둔(시험·내보내기) 블록을 12칸 제한으로 밀어내지 않게 상한을 공유한다 */let m=ARC121.cache.get(bi);if(!m){ARC121.miss++;m=new Map();try{for(const c of JSON.parse(LZ7.d(B.z))){c._arc=1;m.set(c.id,c);}}catch(e){}ARC121.cache.set(bi,m);while(ARC121.cache.size>(AO14.cacheMax||12))ARC121.cache.delete(ARC121.cache.keys().next().value);}else{ARC121.hit++;ARC121.cache.delete(bi);ARC121.cache.set(bi,m);}return m.get(id);}
@@ -11044,14 +11073,14 @@ function offload14(){const I=window.IDB121;if(!AO14.on||!I||!I.db||!G||!G.w10||!
 function arcFetch14(bi){const A=G.w10.arc121;const B=A.b[bi];if(!B||!B.ik)return Promise.resolve(null);if(AO14.wp.has(bi))return AO14.wp.get(bi);AO14.fetch++;
  const pr=window.IDB121.fetch(B.ik).then(v=>{AO14.wp.delete(bi);if(!v||!v.z){AO14.miss++;B.miss14=1;return null;}const m=new Map();try{for(const c of JSON.parse(LZ7.d(v.z))){c._arc=1;m.set(c.id,c);}}catch(e){}ARC121.cache.set(bi,m);if(ARC121.cache.size>(AO14.cacheMax||12))ARC121.cache.delete(ARC121.cache.keys().next().value);try{if(G.sel&&G.sel._arc&&typeof renderPanel==='function')renderPanel();}catch(e){}return m;});AO14.wp.set(bi,pr);return pr;}
 function arcPrefetchAll14(){/* 시험·내보내기용: 모든 블록을 꺼낸다 */const A=G.w10&&G.w10.arc121;if(!A)return Promise.resolve(0);AO14.cacheMax=1e9;const ps=[];for(let bi=0;bi<A.b.length;bi++)if(A.b[bi].ik&&!ARC121.cache.has(bi))ps.push(arcFetch14(bi));return Promise.all(ps).then(()=>ps.length);}
-{const _ab=arcAddBucket121;arcAddBucket121=function(bi){const A=G.w10.arc121,B=A.b[bi];if(B.z||!B.s14)return _ab.apply(this,arguments);let lts=[];try{lts=JSON.parse(LZ7.d(B.s14));}catch(e){}
+{const _ab=arcAddBucket121;arcAddBucket121=function(bi){const A=G.w10.arc121,B=A.b[bi];if(B.z||!B.s14)return _ab.apply(this,arguments);if(!B.s14v&&B.ik&&!AO14.mig.includes(bi)){AO14.mig.push(bi);if(!AO14.run)setTimeout(aoPump14,0);}let lts=[];try{lts=JSON.parse(LZ7.d(B.s14));}catch(e){}
  for(const lt of lts){const o=Object.assign({},lt);o._arc=1;const id=o.id;for(const k of (B.ks||[])){if(k in o)continue;Object.defineProperty(o,k,{configurable:true,enumerable:false,get(){const f=arcFull121(bi,id);return f?f[k]:undefined;},set(v){Object.defineProperty(this,k,{value:v,writable:true,enumerable:true,configurable:true});}});}ARC121.st.set(id,o);}};}
 /* 파일로 내보낼 때는 IndexedDB의 원문을 모두 되살려 한 파일에 담는다 (무손실) */
 function exportFull14(){const A=G.w10&&G.w10.arc121;const I=window.IDB121;if(!A||!I)return Promise.resolve(serialize());const L=A.b.filter(B=>B.ik&&!B.z);
  return Promise.all(L.map(B=>I.fetch(B.ik).then(v=>[B,v]))).then(rs=>{const back=[];for(const [B,v] of rs){if(v&&v.z){B.z=v.z;if(v.s)B.s=v.s;back.push(B);}}AO14.on=false;let s;try{s=serialize();}finally{for(const B of back){delete B.z;delete B.s;}AO14.on=true;}return s;});}
 {const _sg=saveGame;saveGame=function(toFile){if(!toFile)return _sg.apply(this,arguments);exportFull14().then(s=>{const fn=`운명의세계_${year()}년.json`;if(downloadText(fn,s))toast('💾 파일로 내보냈습니다 (보관된 일대기 포함).');}).catch(e=>toast('내보내기 실패: '+e.message));};}
 {const _y=yearly3;yearly3=function(){const r=_y.apply(this,arguments);try{if(year()%5===1)offload14();}catch(e){}return r;};}
-{const _l=loadOne8;loadOne8=function(){ARC121.cache.clear();AO14.pend.clear();AO14.wp.clear();const r=_l.apply(this,arguments);try{if(r){arcInstall121();setTimeout(offload14,500);}}catch(e){}return r;};}
+{const _l=loadOne8;loadOne8=function(){ARC121.cache.clear();AO14.pend.clear();AO14.wp.clear();AO14.q.length=0;AO14.mig.length=0;const r=_l.apply(this,arguments);try{if(r){arcInstall121();setTimeout(offload14,500);}}catch(e){}return r;};}
 Object.assign(window.__fate||{},{AO14,offload14,arcPrefetchAll14,exportFull14,arcFetch14});
 /* 3) 죽은 지 4년이 지나면 보관소로 (예전 20년). 이름난 고인도 60년이 지나면 보관 — 즐겨찾기 인물만 늘 그대로 둔다 */
 {const _nd=notableDead121;notableDead121=function(c){if(c.fav)return true;if(!_nd.apply(this,arguments))return false;return G.day-(c.deathDay||0)<60*DPY;};}
@@ -11483,6 +11512,84 @@ function mgYear14(){const alive=G.chars.filter(c=>c.alive&&c.kind==='char');bkIn
  const M=MG14();const my=M.pr.filter(p=>p.by===c.id).slice(-3);for(const p of my)L.push(`🔮 ${p.y}년 예언 "${esc(p.txt)}" — ${p.st===1?'이루어짐':p.st===2?'빗나감':'기다리는 중'}`);if(c.kid14)L.push(`✨ 어릴 적 읽은 이야기가 꿈이 되었다${c.kid14.done?'':' (아직 어림)'}`);
  if(!L.length)return r;host.insertAdjacentHTML('beforeend',`<div class="card mg14c" style="margin:6px 0"><b>🔮 마도와 이야기</b>${L.map(x=>`<div class="sub">${x}</div>`).join('')}</div>`);host.querySelectorAll('.mg14c .bk13l').forEach(x=>x.onclick=e=>{e.stopPropagation();openBook13(+x.dataset.b);});}catch(e){}return r;};}
 Object.assign(window.__fate||{},{MG14,mgYear14,anc14,talePhr14});
+
+/* ===== v14.1 x1: 큰 세계 저장 안정화 — 한 덩어리의 거대한 문자열을 만들지 않는다 =====
+   원인(v14): 자동 저장이 세계 전체를 문자열 하나(3만 명 ≈ 1.5억 자)로 만든 뒤, 압축 워커에 '나누지 않은' LZ 압축을 맡겼다.
+   사전(Map)이 수백만 항목으로 커지며 워커 한도(60초)를 넘기면 워커를 끊고 메인 스레드에서 다시 직렬화·압축(3분 넘게 멈춤),
+   그동안 원문·사본·사전이 같이 살아 있어 렌더러 힙이 2~4GB까지 치솟다가 'Target crashed'.
+   v14.1: ① 인물은 500명씩 조각으로 직렬화하자마자 UTF-8 바이트로 바꿔 놓고(문자열은 곧바로 버림)
+          ② 바이트 조각을 워커로 '옮겨'(복사 없음) 브라우저 내장 gzip(CompressionStream)으로 압축 → Blob 하나
+          ③ Blob을 IndexedDB에 그대로 저장. 불러올 때는 풀어서 예전과 '글자 하나까지 같은' 저장 문자열을 돌려준다.
+   기록은 한 글자도 바뀌지 않고(같은 serialize 결과), 형식이 없는 브라우저는 예전 방식 그대로. */
+const GZ14={on:typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined'&&typeof TextEncoder!=='undefined',n:0,fail:0,last:null,ms:[],bytes:0,raw:0,worker:null,wfail:false,lastErr:''};
+const ENC14=typeof TextEncoder!=='undefined'?new TextEncoder():null;
+/* 큰 문자열을 400만 자씩 바이트로 — 대리쌍(이모지 등)의 가운데에서 자르지 않는다 */
+function encPush14(out,s){const CH=4000000;if(s.length<=CH){out.push(ENC14.encode(s));return s.length;}let i=0;while(i<s.length){let j=Math.min(s.length,i+CH);if(j<s.length){const c=s.charCodeAt(j-1);if(c>=0xD800&&c<=0xDBFF)j--;}out.push(ENC14.encode(s.slice(i,j)));i=j;}return s.length;}
+/* serialize()와 같은 결과를 바이트 조각 배열로 — 인물 부분은 조각째 바로 바이트로 */
+function serializeBytes14(){const out=[],ch=[];let n=0;const MARK='\u0001CHP14\u0001';
+ window.CHP14={MARK,emit(s){ch.push(ENC14.encode(s));n+=s.length;}};let sk;try{sk=serialize();}finally{window.CHP14=null;}
+ const tok='"chars":'+JSON.stringify(MARK);const i=sk.indexOf(tok);
+ if(i<0){/* 표식이 없으면(다른 층이 직렬화를 바꿈) 통째로 — 결과는 같다 */n=encPush14(out,sk);return {parts:out,chars:n};}
+ n+=encPush14(out,sk.slice(0,i)+'"chars":[');for(const b of ch)out.push(b);ch.length=0;n+=encPush14(out,']'+sk.slice(i+tok.length));sk=null;return {parts:out,chars:n};}
+const GZW14SRC="onmessage=async e=>{const {id,parts,mode}=e.data;try{if(mode==='d'){const t=await new Response(parts.stream().pipeThrough(new DecompressionStream('gzip'))).text();postMessage({id,t});return;}const cs=new CompressionStream('gzip');const w=cs.writable.getWriter();const out=new Response(cs.readable).arrayBuffer();for(const b of parts)w.write(b);w.close();const ab=await out;postMessage({id,ab},[ab]);}catch(err){postMessage({id,err:String(err&&err.message||err)});}};";
+function gzWorker14(){if(GZ14.worker||GZ14.wfail)return GZ14.worker;try{GZ14.worker=new Worker(URL.createObjectURL(new Blob([GZW14SRC],{type:'text/javascript'})));}catch(e){GZ14.wfail=true;GZ14.worker=null;}return GZ14.worker;}
+let GZID14=0;
+function gzBlob14(parts){return new Promise((ok,no)=>{const w=gzWorker14();if(w){const id=++GZID14;const h=e=>{if(!e.data||e.data.id!==id)return;w.removeEventListener('message',h);if(e.data.err)no(new Error(e.data.err));else ok(e.data.ab);};w.addEventListener('message',h);
+   try{w.postMessage({id,parts},parts.map(b=>b.buffer));return;}catch(e){w.removeEventListener('message',h);}}
+  /* 워커가 없으면 메인에서(내장 압축이라 비동기·빠름) */
+  try{const cs=new CompressionStream('gzip');const wr=cs.writable.getWriter();const out=new Response(cs.readable).arrayBuffer();for(const b of parts)wr.write(b);wr.close();out.then(ok,no);}catch(e){no(e);}});}
+function gunzip14(v){const blob=(v instanceof Blob)?v:new Blob([v]);return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();}
+/* 저장 문자열 → gzip Blob (수동 저장·시험용) */
+function gzString14(s){const parts=[];encPush14(parts,s);return gzBlob14(parts);}
+/* IndexedDB 층: 값이 gzip Blob이면 꺼낼 때 풀어서 예전과 같은 문자열로 */
+/* v14.1: 아주 큰 저장본(풀면 수억 자) — 브라우저 문자열 한도(약 5.36억 자)를 넘을 수 있다(bal 401년에 이미 3.58억 자, 100년마다 약 2배).
+   그래서 큰 저장본은 통째 문자열로 풀지 않는다: 바이트로 풀고, 맨 위 "chars":[…] 배열(인물 — 저장의 대부분)만 수 MB씩 잘라 바로 객체로 파싱,
+   나머지는 '뼈대 문자열'(인물 자리에 표식)로. 불러오기 중 JSON.parse가 그 표식을 만나면 미리 파싱한 인물 배열로 바꿔 끼운다 → 결과 객체는 예전과 같다. */
+const BIG14={th:100e6,map:new Map(),n:0,last:null};
+function gunzipBytes14(v){const blob=(v instanceof Blob)?v:new Blob([v]);return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(ab=>new Uint8Array(ab));}
+async function splitSave14(u){const dec=new TextDecoder('utf-8');const n=u.length;let d=0,inS=false,esc=false,sS=-1,cand=false,aS=-1,aE=-1,bS=-1;const arr=[];const t0=performance.now();
+ const flush=(a,b)=>{const txt=dec.decode(u.subarray(a,b));if(!/\S/.test(txt))return;const part=JSON.parse('['+txt+']');for(const x of part)arr.push(x);};
+ for(let i=0;i<n;i++){const c=u[i];
+  if(inS){if(esc)esc=false;else if(c===92)esc=true;else if(c===34){inS=false;if(d===1&&aS<0&&i-sS===6&&u[sS+1]===99&&u[sS+2]===104&&u[sS+3]===97&&u[sS+4]===114&&u[sS+5]===115)cand=true;}continue;}
+  if(c===34){inS=true;sS=i;continue;}
+  if(c===123||c===91){if(c===91&&cand&&d===1&&aS<0){aS=i;bS=i+1;}d++;}
+  else if(c===125||c===93){d--;if(aS>=0&&aE<0&&d===1&&c===93){aE=i;flush(bS,i);break;}}
+  else if(c===44){if(d===1)cand=false;else if(d===2&&aS>=0&&i-bS>8e6){flush(bS,i);bS=i+1;}}
+  else if(c===58||c===32||c===10||c===13||c===9){}else if(d===1)cand=false;
+  if((i&0x3ffffff)===0&&i)await new Promise(r=>setTimeout(r,0));}
+ if(aS<0||aE<0)return null;const tok='\u0001CHP14:'+(++BIG14.n)+'\u0001';
+ const skel=dec.decode(u.subarray(0,aS))+JSON.stringify(tok)+dec.decode(u.subarray(aE+1));BIG14.map.set(tok,arr);BIG14.last={bytes:n,chars:arr.length,skel:skel.length,ms:Math.round(performance.now()-t0)};return skel;}
+function unpackSave14(v){return gunzipBytes14(v).then(u=>{if(u.length<BIG14.th)return new TextDecoder('utf-8').decode(u);return splitSave14(u).then(sk=>sk!=null?sk:new TextDecoder('utf-8').decode(u));});}
+{const _jp=JSON.parse;JSON.parse=function(s,r){const o=_jp.call(JSON,s,r);if(BIG14.map.size&&o&&typeof o==='object'&&typeof o.chars==='string'&&o.chars.charCodeAt(0)===1){const a=BIG14.map.get(o.chars);if(a)o.chars=a;}return o;};}
+(function(){const I=window.IDB121;if(!I||!GZ14.on)return;const _f=I.fetch;I.fetch=k=>_f(k).then(v=>{if(v&&((typeof Blob!=='undefined'&&v instanceof Blob)||v instanceof ArrayBuffer)){return unpackSave14(v).catch(e=>{console.warn('gunzip',k,e);return null;});}return v;});})();
+/* gzip 저장: 바이트 조각 → Blob → IndexedDB(열쇠 여러 개에 같은 Blob). localStorage엔 표식만 */
+function gzCommit14(keys,parts,rawN,t0,done){const I=window.IDB121;
+ let fin=false;const _done=done;done=ok=>{if(fin)return;fin=true;clearTimeout(wd);_done(ok);};const wd=setTimeout(()=>{GZ14.lastErr='시간 초과(5분)';GZ14.fail++;done(false);},300000);/* 무엇이 막혀도 자동 저장이 영영 '저장 중'에 갇히지 않게 */
+ const st=GZ14.st=[['start',Math.round(performance.now()-t0)]];const gen=GZ14.gen=(GZ14.gen||0)+1;/* v14.1: 시간 초과됐거나 더 새 저장이 시작된 뒤에 늦게 끝난 압축은 쓰지 않는다 — 옛 저장이 새 저장을 덮지 않게(이전 백업은 그대로 남음) */
+ gzBlob14(parts).then(blob=>{st.push(['blob',Math.round(performance.now()-t0)]);if(fin||GZ14.gen!==gen){GZ14.stale=(GZ14.stale||0)+1;return [false];}GZ14.bytes=blob.byteLength||blob.size;GZ14.raw=rawN;return putMulti14(keys,blob).then(oks=>keys.map((k,j)=>{const ok=oks;if(GZ14.gen!==gen&&ok){GZ14.stale=(GZ14.stale||0)+1;}st.push(['put:'+k.slice(-5),Math.round(performance.now()-t0),ok]);if(ok&&GZ14.gen===gen){try{localStorage.setItem(k,'IDB121:'+(blob.byteLength||blob.size));}catch(e){}}return ok;}));})
+  .then(rs=>{const ok=rs.some(x=>x);if(ok){GZ14.n++;GZ14.last=Date.now();}else GZ14.fail++;GZ14.ms.push(Math.round(performance.now()-t0));if(GZ14.ms.length>20)GZ14.ms.shift();done(ok);})
+  .catch(e=>{GZ14.fail++;GZ14.lastErr=String(e&&e.message||e);done(false);});}
+/* 여러 열쇠에 같은 값을 '한 트랜잭션'으로 — 대기열 차례도 한 번, 둘 다 되거나 둘 다 안 되거나 */
+function putMulti14(keys,v){const I=window.IDB121;return new Promise(ok=>I.whenReady(()=>{if(!I.db)return ok(false);let fin=false;const end=x=>{if(fin)return;fin=true;I.w--;ok(x);};try{const tx=I.db.transaction('kv','readwrite');I.w++;const os=tx.objectStore('kv');for(const k of keys){os.put(v,k);I.k.add(k);}tx.oncomplete=()=>end(true);tx.onerror=()=>end(false);tx.onabort=()=>end(false);}catch(e){ok(false);}}));}
+function gzReady14(){const I=window.IDB121;return GZ14.on&&ENC14&&I&&I.db&&STORE.ok;}
+{const _as=autoSave8;autoSave8=function(now,force){if(!gzReady14())return _as.apply(this,arguments);if(!G||SV8.busy)return;const iv=(OPT8.asMin||3)*60000;if(!force&&now-SV8.last<iv)return;SV8.last=now;SV8.busy=true;
+ const go=()=>{const t0=performance.now();let S;try{S=serializeBytes14();}catch(e){SV8.busy=false;SV8.lastErr=e.message;return;}const serMs=Math.round(performance.now()-t0);
+  const meta=metaGet8();const ring=meta.ring||[];const slot=SLOTS8[1+(SV8.n%3)];
+  gzCommit14([slot,SAVE_KEY],S.parts,S.chars,t0,ok=>{SV8.n++;SV8.busy=false;SV8.ms.push(Math.round(performance.now()-t0));if(SV8.ms.length>20)SV8.ms.shift();SV8.serMs=serMs;
+   if(ok){const r2=ring.filter(x=>x!==slot);r2.push(slot);metaSet8({ring:r2.slice(-3),y:year(),t:Date.now(),len:S.chars,gz:GZ14.bytes});const el=document.getElementById('clock8');if(el){el.classList.add('saved8');setTimeout(()=>el.classList.remove('saved8'),1200);}}
+   else SV8.lastErr='저장소 쓰기 실패: '+(GZ14.lastErr||'');S=null;});S.parts=null;};
+ if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2000});else setTimeout(go,0);};window.autoSave8=autoSave8;}
+/* 수동 저장(브라우저 저장): 큰 세계도 멈추지 않게 같은 gzip 길로. 파일 내보내기는 예전처럼 보관 일대기 포함 */
+{const _sg=saveGame;saveGame=function(toFile){if(toFile||!gzReady14())return _sg.apply(this,arguments);
+ try{const t0=performance.now();const S=serializeBytes14();if(S.chars<=300000){return _sg.apply(this,arguments);}
+  SV8.busy=true;gzCommit14([SAVE_KEY],S.parts,S.chars,t0,ok=>{SV8.busy=false;toast(ok?`💾 세계를 저장했습니다. (${year()}년, ${Math.round(GZ14.bytes/1024)}KB)`:'저장 실패 — 파일로 내보내 주세요');});return true;}
+ catch(e){toast('저장 실패: '+e.message);return false;}};}
+/* 창을 닫기 직전: 큰 세계는 동기 압축(수 분)을 하지 않는다 — 창이 가려질 때 비동기 자동 저장을 미리 */
+document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='hidden'&&G&&overlay.style.display==='none'&&gzReady14()&&performance.now()-SV8.last>30000)autoSave8(performance.now(),true);}catch(e){}});
+Object.assign(window.__fate||{},{BIG14,splitSave14,unpackSave14,GZ14,serializeBytes14,gzBlob14,gunzip14,gzString14});
+/* v14.1: 연출(파티클·이펙트·투사체·큰 사건 연출)은 시드 난수 대신 Math.random — 화면 위치·안개·파티클 수(프레임 시간에 따라 줄어듦)에 따라
+   시드 난수 소비가 달라져, 같은 시드라도 '어디를 보고 있었는지'에 따라 세계가 갈라졌다. 세계(시뮬레이션) 자체의 난수 흐름은 그대로. */
+for(const nm of ['fx','vx121','cast121','majorEvent8']){try{const f=window[nm];if(typeof f!=='function')continue;window[nm]=function(){const r=RNG10;RNG10=Math.random;try{return f.apply(this,arguments);}finally{RNG10=r;}};}catch(e){}}
 
 // ---- 시작 ----
 try{initDeco();initAux();initVeh();resize();startWorld(Math.floor(Math.random()*1e9));}catch(e){showError('세계 생성 실패: '+((e&&e.stack)||e));}
